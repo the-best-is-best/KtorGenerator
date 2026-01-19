@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.androidApplication)
@@ -9,7 +11,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        minSdk = 23
+        minSdk = 24
         targetSdk = 36
 
         applicationId = "org.company.app.androidApp"
@@ -23,12 +25,13 @@ android {
     }
 }
 
-//kotlin {
-//    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
-//}
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+}
 
 
 dependencies {
+    implementation(libs.filekit.dialogs)
     implementation(projects.sharedUI)
     implementation(libs.androidx.activity.compose)
 }
