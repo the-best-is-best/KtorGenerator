@@ -28,6 +28,7 @@ dependencyResolutionManagement {
     }
 }
 
-include(":composeApp")
+include(":sharedUI")
 include(":KtorGeneratorAnnotations")
 include(":KtorGeneratorProcessor")
+include("androidSimple")
