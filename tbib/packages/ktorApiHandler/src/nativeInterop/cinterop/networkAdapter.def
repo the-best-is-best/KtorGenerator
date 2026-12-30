@@ -1,0 +1,5 @@
+headers = tbib_network_adapter.h
+headerFilter = tbib_network_adapter.h
+package = org.github.tbib.ktorapihandler.internal.winadapter
+compilerOpts = -D_WIN32_WINNT=0x0601
+linkerOpts = -liphlpapi
