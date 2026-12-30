@@ -24,21 +24,21 @@ object DataRepositoryImplGenerator {
                 "import $pkg.domain.request.$featureLower.$req"
             }
         val targetModelImports =
-            methodInfoList.flatMap { it.targetModelImports }.toSet().joinToString("\n") { imp ->
+            methodInfoList.flatMap { it.targetModelImports }.filterNot { it.endsWith(".*") }.toSet().joinToString("\n") { imp ->
                 "import $imp"
             }
 
         val methodsImpl =
-            methodInfoList.joinToString("\n") { (mName, params, _, mappedRet, reqClass) ->
+            methodInfoList.joinToString("\n\n                ") { (mName, params, _, mappedRet, reqClass) ->
                 val apiCap = mName.replaceFirstChar { it.uppercase() }
                 val paramRegex = Regex("(\\w+)\\s*:\\s*([\\w<>]+(?:<[^>]+>)?)")
                 val cleaned = mutableListOf<String>()
                 paramRegex.findAll(params).forEach { cleaned.add(it.groupValues[1]) }
                 val pName = if (reqClass != null) "request" else cleaned.joinToString(", ")
                 val paramDef = if (reqClass != null) "request: $reqClass" else params
-                """    override suspend fun $mName($paramDef): Either<Failure, $mappedRet> {
-                return ${apiCap}Repository(ktorApiService).invoke($pName)
-            }"""
+                """override suspend fun $mName($paramDef): Either<Failure, $mappedRet> {
+                    return ${apiCap}Repository(ktorApiService).invoke($pName)
+                }"""
             }
 
         val importsBlock = listOfNotNull(
@@ -69,18 +69,19 @@ object DataRepositoryImplGenerator {
             ""
         }
 
-        dataRepoImplFile.writeText(
+        dataRepoImplFile.writeGenerated(
             """
             package $pkg.data.repository.$featureLower
 
             $importsBlock
 
-            ${annotation}internal class ${featureCapitalized}RepositoryImpl(
+            ${annotation.trimEnd()}
+            internal class ${featureCapitalized}RepositoryImpl(
                 private val ktorApiService: $serviceName,
             ) : ${featureCapitalized}Repository {
-            $methodsImpl
+                $methodsImpl
             }
-            """.trimIndent() + "\n"
+            """
         )
         return dataRepoImplFile
     }

@@ -8,6 +8,17 @@ import org.github.tbib.core_api_generator.generators.UseCaseGenerator
 import java.io.File
 
 object ServiceFileProcessor {
+    internal fun dataSourceDir(projectDir: File, pkg: String, jvmRepositories: Boolean): File {
+        val sourceSet = if (jvmRepositories) "jvmMain" else "commonMain"
+        return File(projectDir, "src/$sourceSet/kotlin/${pkg.replace('.', '/')}")
+    }
+
+    private val parameterType = Regex("""(\w+)\s*:\s*([\w<>]+(?:<[^>]+>)?\??)""")
+
+    private fun parameters(raw: String) = parameterType.findAll(raw).map {
+        "${it.groupValues[1]}: ${it.groupValues[2]}"
+    }.toList()
+
     fun processServiceFile(
         serviceFile: File,
         pkg: String,
@@ -17,12 +28,14 @@ object ServiceFileProcessor {
         repositoryScope: String = "single",
         hasKoin: Boolean = true,
         methodFilter: String? = null,
-        removeMethodFilter: String? = null
+        removeMethodFilter: String? = null,
+        jvmRepositories: Boolean = false
     ) {
         val mapperMap = MapperMetadataScanner.scan(rootDirectory)
 
         var serviceContent = serviceFile.readText()
         val srcDir = File(projectDir, "src/commonMain/kotlin/${pkg.replace('.', '/')}")
+        val dataDir = dataSourceDir(projectDir, pkg, jvmRepositories)
 
         val serviceInterfaceMatch = Regex("interface\\s+(\\w+Service)").find(serviceContent)
         val resolvedServiceName = serviceInterfaceMatch?.groupValues?.get(1) ?: "Service"
@@ -60,7 +73,7 @@ object ServiceFileProcessor {
             serviceContent = serviceFile.readText()
 
             // 2. Delete generated files for this method
-            File(srcDir, "data/repository/$featureLower/${removeCap}Repository.kt").delete()
+            File(dataDir, "data/repository/$featureLower/${removeCap}Repository.kt").delete()
             File(srcDir, "domain/usecase/$featureLower/${removeCap}UseCase.kt").delete()
             File(srcDir, "domain/request/$featureLower/${removeCap}Request.kt").delete()
             println("  - Deleted generated files for '$removeMethodFilter'")
@@ -89,11 +102,7 @@ object ServiceFileProcessor {
                 val resolvedReturn = MapperMetadataScanner.resolveReturnTypeAndMapping(
                     returnType, mapperMap, serviceName, methodName, rootDirectory, null
                 )
-                val paramRegex = Regex("(\\w+)\\s*:\\s*([\\w<>]+(?:<[^>]+>)?)")
-                val cleanedParams = mutableListOf<String>()
-                paramRegex.findAll(rawParams).forEach { pMatch ->
-                    cleanedParams.add("${pMatch.groupValues[1]}: ${pMatch.groupValues[2]}")
-                }
+                val cleanedParams = parameters(rawParams)
                 var effectiveParams = cleanedParams.joinToString(", ")
                 var requestClassName: String? = null
                 val apiCapitalized = methodName.replaceFirstChar { it.uppercase() }
@@ -123,7 +132,7 @@ object ServiceFileProcessor {
                 methodInfoList
             )
             DataRepositoryImplGenerator.generate(
-                srcDir,
+                dataDir,
                 pkg,
                 featureLower,
                 featureCapitalized,
@@ -195,11 +204,13 @@ object ServiceFileProcessor {
                 returnType, mapperMap, serviceName, methodName, rootDirectory, null
             )
 
-            val paramRegex = Regex("(\\w+)\\s*:\\s*([\\w<>]+(?:<[^>]+>)?)")
-            val cleanedParams = mutableListOf<String>()
-            paramRegex.findAll(rawParams).forEach { pMatch ->
-                cleanedParams.add("${pMatch.groupValues[1]}: ${pMatch.groupValues[2]}")
-            }
+            val cleanedParams = parameters(rawParams)
+            // A single body is passed directly, without an imported request wrapper.
+            val singleType = cleanedParams.singleOrNull()?.substringAfter(": ")?.removeSuffix("?")
+            val modelImports = (resolvedReturn.targetModelImports + serviceContent.lineSequence()
+                .map { it.trim() }
+                .filter { it.startsWith("import ") && it.substringAfterLast('.') == singleType }
+                .map { it.removePrefix("import ") }.toList()).distinct()
 
             var effectiveParams = cleanedParams.joinToString(", ")
             var requestClassName: String? = null
@@ -210,7 +221,12 @@ object ServiceFileProcessor {
                 requestClassName = "${apiCapitalized}Request"
                 if (shouldProcessMethod) {
                     val requestFile = RequestClassGenerator.generate(
-                        srcDir, pkg, featureLower, requestClassName, cleanedParams
+                        srcDir, pkg, featureLower, requestClassName, cleanedParams,
+                        serviceContent.lineSequence().map { it.trim() }.filter { line ->
+                            line.startsWith("import ") && cleanedParams.any {
+                                it.substringAfter(": ").removeSuffix("?") == line.substringAfterLast('.')
+                            }
+                        }.toList()
                     )
                     println("  - Generated Domain Request: ${requestFile.absolutePath}")
                 }
@@ -226,7 +242,7 @@ object ServiceFileProcessor {
                     resolvedReturn.mappedReturnType,
                     requestClassName,
                     passingArgs,
-                    resolvedReturn.targetModelImports,
+                    modelImports,
                     resolvedReturn.mappingLambda,
                     onCatchFunc
                 )
@@ -241,7 +257,7 @@ object ServiceFileProcessor {
 
                 // 1. Action Repository
                 val actionRepoFile = ActionRepositoryGenerator.generate(
-                    srcDir,
+                    dataDir,
                     pkg,
                     featureLower,
                     apiCapitalized,
@@ -255,7 +271,7 @@ object ServiceFileProcessor {
                     servicePkg,
                     serviceName,
                     requestImport,
-                    resolvedReturn.targetModelImports,
+                    modelImports,
                     resolvedReturn.mappingLambda,
                     onCatchFunc
                 )
@@ -273,7 +289,7 @@ object ServiceFileProcessor {
                     resolvedReturn.mappedReturnType,
                     passingArgs,
                     requestImport,
-                    resolvedReturn.targetModelImports,
+                    modelImports,
                     useCaseScope,
                     hasKoin
                 )
@@ -289,7 +305,7 @@ object ServiceFileProcessor {
 
         // 4. Data Repository Implementation
         val dataRepoImplFile = DataRepositoryImplGenerator.generate(
-            srcDir,
+            dataDir,
             pkg,
             featureLower,
             featureCapitalized,

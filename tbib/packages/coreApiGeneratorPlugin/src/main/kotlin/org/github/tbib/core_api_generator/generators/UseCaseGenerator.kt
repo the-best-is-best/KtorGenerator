@@ -22,7 +22,7 @@ object UseCaseGenerator {
         useCaseDir.mkdirs()
         val useCaseFile = File(useCaseDir, "${apiCapitalized}UseCase.kt")
 
-        val targetModelImportsStr = targetModelImports.joinToString("\n") { "import $it" }
+        val targetModelImportsStr = targetModelImports.filterNot { it.endsWith(".*") }.joinToString("\n") { "import $it" }
 
         val importsBlock = listOfNotNull(
             "import $pkg.domain.repository.$featureLower.${featureCapitalized}Repository",
@@ -51,20 +51,21 @@ object UseCaseGenerator {
             ""
         }
 
-        useCaseFile.writeText(
+        useCaseFile.writeGenerated(
             """
             package $pkg.domain.usecase.$featureLower
 
             $importsBlock
 
-            ${annotation}class ${apiCapitalized}UseCase(
+            ${annotation.trimEnd()}
+            class ${apiCapitalized}UseCase(
                 private val repository: ${featureCapitalized}Repository
             ) {
                 suspend operator fun invoke($effectiveParams): Either<Failure, $mappedReturnType> {
                     return repository.$methodName($passingArgs)
                 }
             }
-            """.trimIndent() + "\n"
+            """
         )
         return useCaseFile
     }

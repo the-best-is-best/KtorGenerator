@@ -12,6 +12,16 @@ The explicit `posixMain` and `posixTest` source sets reuse the interface travers
 
 Run `gradle build` from this directory with Gradle 9.5.1 and JDK 21. Gradle resolves dependencies from Maven Central and Google Maven.
 
+## Generate a feature from one API contract
+
+Define the endpoint in a `KtorApi<Feature>Service` interface annotated with `@ApiService`. In the consumer module, apply `org.github.tbib.coreApiGeneratorPlugin`, set the package and source root, and run:
+
+```sh
+./gradlew :core:generateCoreApiFiles -Pfeature=sample -Pmethod=save
+```
+
+Omit `method` to generate the whole feature. The generator creates request models (when needed), repository interfaces/implementations and use cases from the endpoint definition. KSP generates the HTTP implementation. Existing generated files are regenerated from the same contract; keep custom business rules outside generated files. Use `jvmRepositories` only when the data implementation depends on JVM-only mappers. See [the CLI fixture](validation/core-generator/README.md) for an isolated example.
+
 ## Modules
 
 - [ktorGeneratorAnnotations](packages/ktorGeneratorAnnotations)

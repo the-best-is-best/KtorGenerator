@@ -75,6 +75,9 @@ abstract class CoreApiGeneratorTask : DefaultTask() {
     @get:Input
     abstract val projectName: Property<String>
 
+    @get:Input
+    abstract val jvmRepositories: Property<Boolean>
+
     @get:Internal
     abstract val projectDirectory: DirectoryProperty
 
@@ -87,6 +90,7 @@ abstract class CoreApiGeneratorTask : DefaultTask() {
         repositoryScope.convention("single")
         hasKoinAnnotations.convention(true)
         projectName.convention("project")
+        jvmRepositories.convention(false)
     }
 
     @TaskAction
@@ -95,10 +99,10 @@ abstract class CoreApiGeneratorTask : DefaultTask() {
         val methodVal = method.orNull ?: funcName.orNull
         val removeMethodVal = removeMethod.orNull
         val removeFeatureVal = removeFeature.orNull ?: deleteFeature.orNull
-        println("DEBUG CoreApiGeneratorTask: removeMethodVal=$removeMethodVal, removeFeatureVal=$removeFeatureVal, methodVal=$methodVal, feat=$feat")
 
         val pkg = packageName.get()
         val projectDir = projectDirectory.asFile.get()
+        val dataDir = ServiceFileProcessor.dataSourceDir(projectDir, pkg, jvmRepositories.get())
         val rootDirectory = rootDir.asFile.get()
         val useCaseScopeVal = useCaseScope.getOrElse("single").lowercase()
         val repositoryScopeVal = repositoryScope.getOrElse("single").lowercase()
@@ -124,7 +128,7 @@ abstract class CoreApiGeneratorTask : DefaultTask() {
 
             // 2. Delete generated feature folders/files
             val dirsToDelete = listOf(
-                File(srcDir, "data/repository/$featureLower"),
+                File(dataDir, "data/repository/$featureLower"),
                 File(srcDir, "domain/repository/$featureLower"),
                 File(srcDir, "domain/usecase/$featureLower"),
                 File(srcDir, "domain/request/$featureLower")
@@ -160,7 +164,7 @@ abstract class CoreApiGeneratorTask : DefaultTask() {
             )
         }
 
-        println("Scanning entire project workspace for @ApiService interfaces...")
+        println("Scanning $rootDirectory for @ApiService interfaces...")
 
         val discoveredFeatures = ServiceDiscovery.scanApiServices(rootDirectory)
 
@@ -213,7 +217,8 @@ abstract class CoreApiGeneratorTask : DefaultTask() {
                 repositoryScopeVal,
                 hasKoin,
                 methodVal,
-                removeMethodVal
+                removeMethodVal,
+                jvmRepositories.get()
             )
         }
 

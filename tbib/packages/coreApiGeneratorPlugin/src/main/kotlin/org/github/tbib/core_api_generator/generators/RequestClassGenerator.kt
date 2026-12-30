@@ -8,7 +8,8 @@ object RequestClassGenerator {
         pkg: String,
         featureLower: String,
         requestClassName: String,
-        cleanedParams: List<String>
+        cleanedParams: List<String>,
+        typeImports: List<String> = emptyList()
     ): File {
         val requestDir = File(srcDir, "domain/request/$featureLower")
         requestDir.mkdirs()
@@ -27,17 +28,18 @@ object RequestClassGenerator {
             ""
         }
 
-        requestFile.writeText(
+        requestFile.writeGenerated(
             """
             package $pkg.domain.request.$featureLower
 
             import kotlinx.serialization.Serializable
+            ${typeImports.joinToString("\n")}
             $extraImport
             @Serializable
             data class $requestClassName(
-            $propertiesDecl
+${propertiesDecl.prependIndent("            ")}
             )
-            """.trimIndent()
+            """
         )
         return requestFile
     }

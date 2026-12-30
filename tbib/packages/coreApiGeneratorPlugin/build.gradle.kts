@@ -5,6 +5,8 @@ plugins {
 
 kotlin { jvmToolchain(21) }
 
+dependencies { testImplementation(kotlin("test-junit")) }
+
 gradlePlugin {
     plugins {
         create("coreApiGeneratorPlugin") {

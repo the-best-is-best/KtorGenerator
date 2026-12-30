@@ -19,14 +19,14 @@ object DomainRepositoryGenerator {
                 "import $pkg.domain.request.$featureLower.$req"
             }
         val targetModelImports =
-            methodInfoList.flatMap { it.targetModelImports }.toSet().joinToString("\n") { imp ->
+            methodInfoList.flatMap { it.targetModelImports }.filterNot { it.endsWith(".*") }.toSet().joinToString("\n") { imp ->
                 "import $imp"
             }
         val methodsDecl =
             methodInfoList.joinToString("\n") { (mName, params, _, mappedRet, _, _, _) ->
                 "    suspend fun $mName($params): Either<Failure, $mappedRet>"
             }
-        domainRepoFile.writeText(
+        domainRepoFile.writeGenerated(
             """
             package $pkg.domain.repository.$featureLower
 
@@ -36,9 +36,9 @@ object DomainRepositoryGenerator {
             import org.github.tbib.ktorapihandler.error.Failure
 
             interface ${featureCapitalized}Repository {
-            $methodsDecl
+${methodsDecl.prependIndent("            ")}
             }
-            """.trimIndent()
+            """
         )
         return domainRepoFile
     }

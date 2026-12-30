@@ -46,44 +46,44 @@ object ActionRepositoryGenerator {
         val invocationLogic = if (!onCatchFunc.isNullOrBlank()) {
             if (returnType == "Unit") {
                 """safeApiCall(
-                            call = {
-                                ktorServices.$methodName($serviceCallArgs)
-                                Unit
-                            },
-                            onError = { e ->
-                                $callName(e)
-                            }
-                        )"""
+                        call = {
+                            ktorServices.$methodName($serviceCallArgs)
+                            Unit
+                        },
+                        onError = { e ->
+                            $callName(e)
+                        }
+                    )"""
             } else {
                 val mappedCall = mappingLambda("res")
                 """safeApiCall(
-                            call = {
-                                val res = ktorServices.$methodName($serviceCallArgs)
-                                $mappedCall
-                            },
-                            onError = { e ->
-                                $callName(e)
-                            }
-                        )"""
+                        call = {
+                            val res = ktorServices.$methodName($serviceCallArgs)
+                            $mappedCall
+                        },
+                        onError = { e ->
+                            $callName(e)
+                        }
+                    )"""
             }
         } else {
             if (returnType == "Unit") {
                 """safeApiCall {
-                                ktorServices.$methodName($serviceCallArgs)
-                                Unit
-                            }"""
+                        ktorServices.$methodName($serviceCallArgs)
+                        Unit
+                    }"""
             } else {
                 val mappedCall = mappingLambda("res")
                 """safeApiCall {
-                                val res = ktorServices.$methodName($serviceCallArgs)
-                                $mappedCall
-                            }"""
+                        val res = ktorServices.$methodName($serviceCallArgs)
+                        $mappedCall
+                    }"""
             }
         }
 
         val targetModelImportsStr = targetModelImports.joinToString("\n") { "import $it" }
 
-        actionRepoFile.writeText(
+        actionRepoFile.writeGenerated(
             """
             package $pkg.data.repository.$featureLower
 
@@ -102,7 +102,7 @@ object ActionRepositoryGenerator {
                     return $invocationLogic
                 }
             }
-            """.trimIndent()
+            """
         )
         return actionRepoFile
     }
